@@ -4,7 +4,7 @@ Terminal UI for the password generation & recovery system.
 import shutil
 import subprocess
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Dict, Literal, Optional
 
 from textual import work
 from textual.app import App, ComposeResult
@@ -26,10 +26,7 @@ VIOLET = "#b39cf5"
 PINK = "#f59ac0"
 PEACH = "#f9b98a"
 
-KEYS_ERROR = (
-    "Those don't look like recovery keys. Paste the whole JSON block "
-    "with \"seed\" and \"iterations\"."
-)
+KEYS_ERROR = "Those don't look like recovery keys. Paste the whole JSON block you saved."
 
 
 def copy_text(app: App, text: str) -> None:
@@ -56,10 +53,10 @@ class MenuScreen(Screen):
                 yield Static("proof-of-work passwords", classes="subtitle")
                 with Horizontal(classes="option"):
                     yield Button("Generate new password", id="generate", classes="mint")
-                    yield Label("~15 h", classes="hint")
+                    yield Label("instant", classes="hint")
                 with Horizontal(classes="option"):
                     yield Button("Recover from keys", id="recover", classes="violet")
-                    yield Label("~15 h", classes="hint")
+                    yield Label("~12 h", classes="hint")
                 with Horizontal(classes="option"):
                     yield Button("Quit", id="quit", classes="peach")
                     yield Label("", classes="hint")
@@ -108,18 +105,10 @@ class RecoverInputScreen(Screen):
 
     def start_recovery(self) -> None:
         keys = parse_keys(self.query_one("#keys", TextArea).text.strip())
-        if not keys or not validate_keys(keys) or not _is_hex(keys["seed"]):
+        if not keys or not validate_keys(keys):
             self.query_one("#error", Static).update(KEYS_ERROR)
             return
-        self.app.switch_screen(ComputingScreen("recover", keys["seed"], keys["iterations"]))
-
-
-def _is_hex(value: str) -> bool:
-    try:
-        bytes.fromhex(value)
-    except ValueError:
-        return False
-    return True
+        self.app.switch_screen(ComputingScreen("recover", keys=keys))
 
 
 UNSAVED_KEYS_WARNING = (
@@ -173,13 +162,11 @@ class ComputingScreen(Screen):
     def __init__(
         self,
         mode: Literal["generate", "recover"],
-        seed: Optional[str] = None,
-        iterations: Optional[int] = None,
+        keys: Optional[Dict] = None,
     ) -> None:
         super().__init__()
         self.mode = mode
-        self.seed = seed
-        self.iterations = iterations
+        self.keys = keys
 
     def compose(self) -> ComposeResult:
         title = "generating password" if self.mode == "generate" else "recovering password"
@@ -235,11 +222,9 @@ class ComputingScreen(Screen):
                 if not worker.is_cancelled:
                     self.app.call_from_thread(self.finish, password, keys_json)
                 return
-            seed, iterations, keys_json = self.seed, self.iterations, None
+            keys_json = None
             password: Optional[str] = compute_password(
-                {"seed": seed, "iterations": iterations},
-                on_progress,
-                lambda: worker.is_cancelled
+                self.keys, on_progress, lambda: worker.is_cancelled
             )
         except ComputationCancelled:
             return

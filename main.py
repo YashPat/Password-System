@@ -4,8 +4,8 @@ Provides interactive CLI for generating passwords and recovering them.
 """
 import sys
 from password_generator import create_password_with_keys
-from password_recovery import recover_password
-from utils import parse_keys, validate_keys
+from password_recovery import compute_from_keys
+from utils import key_version, parse_keys, validate_keys
 import config
 
 
@@ -20,7 +20,7 @@ def generation_mode():
     print("PASSWORD GENERATION MODE")
     print_separator()
     print("Generating new password and recovery keys...")
-    print("(This takes about 15 hours: the same work as a later recovery)")
+    print("(This is instant after a short speed calibration.)")
     print()
     
     # Create password and keys
@@ -36,7 +36,8 @@ def generation_mode():
     print(keys_string)
     print_separator()
     print("IMPORTANT: Save the recovery keys above. You will need them")
-    print("to recover your password later (this will take ~15 hours).")
+    print("to recover your password later.")
+    print("Recovering it later takes about 12 hours (at least 8 even with optimized code).")
     print_separator()
 
 
@@ -46,7 +47,7 @@ def recovery_mode():
     print("PASSWORD RECOVERY MODE")
     print_separator()
     print("Enter your recovery keys below.")
-    print("(This computation will take approximately 15 hours)")
+    print("(This computation will take about 12 hours)")
     print()
     
     # Get keys from user
@@ -73,19 +74,21 @@ def recovery_mode():
     keys = parse_keys(keys_string)
     if not keys or not validate_keys(keys):
         print("Error: Invalid recovery keys format.")
-        print("Keys must be valid JSON with 'seed' and 'iterations' fields.")
+        print("Paste the whole JSON block you saved when generating.")
         return
     
-    seed = keys["seed"]
-    iterations = keys["iterations"]
-    
-    # Estimate time
-    estimated_time = config.estimate_time(iterations)
+    # Estimate time (measures this machine for ~2 s)
+    if key_version(keys) == 2:
+        label, count = "Squarings", keys["squarings"]
+        estimated_time = config.estimate_v2_time(count)
+    else:
+        label, count = "Iterations", keys["iterations"]
+        estimated_time = config.estimate_time(count)
     estimated_hours = estimated_time / 3600
     
     print_separator()
-    print(f"Recovery parameters:")
-    print(f"  Iterations: {iterations:,}")
+    print("Recovery parameters:")
+    print(f"  {label}: {count:,}")
     print(f"  Estimated time: {estimated_hours:.1f} hours")
     print()
     print("Starting password recovery computation...")
@@ -93,7 +96,7 @@ def recovery_mode():
     print_separator()
     
     # Recover password
-    password = recover_password(seed, iterations)
+    password = compute_from_keys(keys)
     
     if password:
         print_separator()
@@ -116,8 +119,8 @@ def plain_main():
     print("=" * 60)
     print()
     print("Select mode:")
-    print("  1. Generate new password (~15 hours)")
-    print("  2. Recover password from keys (~15 hours)")
+    print("  1. Generate new password (instant)")
+    print("  2. Recover password from keys (~12 hours)")
     print("  3. Exit")
     print()
     

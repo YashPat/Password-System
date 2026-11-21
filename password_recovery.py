@@ -136,7 +136,7 @@ def recover_password(
         seed_bytes = bytes.fromhex(seed)
         
         # Perform expensive iterative hashing (proof of work)
-        # This takes ~15 hours but ensures the password can only be
+        # This is slow by design, which ensures the password can only be
         # recovered by doing the expensive computation
         final_hash = _perform_iterative_hashing(
             seed_bytes, iterations, show_progress=True, on_progress=on_progress

@@ -16,7 +16,8 @@ from tui import (
     RecoverInputScreen,
     ResultScreen,
 )
-from utils import format_keys
+from test_timelock import VECTOR
+from utils import format_keys, format_v2_keys
 
 SIZE = (100, 32)
 KNOWN_KEYS = json.dumps({"seed": "ab" * 32, "iterations": 1000}, indent=2)
@@ -53,6 +54,11 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
             for button_id in ("#generate", "#recover", "#quit"):
                 self.assertIsNotNone(screen.query_one(button_id))
 
+    async def test_menu_hints(self):
+        async with PasswordApp().run_test(size=SIZE) as pilot:
+            hints = [str(h.content) for h in pilot.app.screen.query(".hint")]
+            self.assertEqual(hints[:2], ["instant", "~12 h"])
+
     async def test_quit_from_menu_exits(self):
         app = PasswordApp()
         async with app.run_test(size=SIZE) as pilot:
@@ -63,6 +69,18 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
 
 
 class RecoverFlowTest(unittest.IsolatedAsyncioTestCase):
+    async def test_recover_v2_key(self):
+        async with PasswordApp().run_test(size=SIZE) as pilot:
+            await open_recover_and_submit(pilot, format_v2_keys(VECTOR[0]))
+            result = await wait_for_screen(pilot, ResultScreen)
+            self.assertIn(VECTOR[1], text_of(result, "#password"))
+
+    async def test_unknown_version_shows_error(self):
+        async with PasswordApp().run_test(size=SIZE) as pilot:
+            screen = await open_recover_and_submit(pilot, '{"version": 3}')
+            self.assertIs(pilot.app.screen, screen)
+            self.assertNotEqual(text_of(screen, "#error").strip(), "")
+
     async def test_recover_known_key(self):
         async with PasswordApp().run_test(size=SIZE) as pilot:
             await open_recover_and_submit(pilot, KNOWN_KEYS)
@@ -182,7 +200,7 @@ class LayoutTest(unittest.IsolatedAsyncioTestCase):
     async def test_progress_bar_track_is_visible(self):
         with mock.patch.object(ComputingScreen, "compute"):
             async with PasswordApp().run_test(size=SIZE) as pilot:
-                await pilot.app.push_screen(ComputingScreen("recover", "ab" * 32, 1000))
+                await pilot.app.push_screen(ComputingScreen("recover", keys={"seed": "ab" * 32, "iterations": 1000}))
                 await pilot.pause()
                 progress = pilot.app.screen.query_one(ProgressBar)
                 track = progress.query_one(Bar)
@@ -193,7 +211,7 @@ class LayoutTest(unittest.IsolatedAsyncioTestCase):
         screens = [
             MenuScreen(),
             RecoverInputScreen(),
-            ComputingScreen("recover", "ab" * 32, 1000),
+            ComputingScreen("recover", keys={"seed": "ab" * 32, "iterations": 1000}),
             ResultScreen("f8442cf378e8c06", format_keys("ab" * 32, 123_456_789_012)),
         ]
         with mock.patch.object(ComputingScreen, "compute"):

@@ -1,18 +1,20 @@
 # Password Generation & Recovery System
 
-A Python system that generates passwords using proof-of-work computation. Both password generation and recovery require the same computationally intensive operations (~15 hours), ensuring security through proof-of-work.
+A Python system that generates passwords locked behind a time-lock. Creating a password is instant, but recovering it later takes about 12 hours of sequential computation on your machine, and that cannot be skipped by throwing more cores at it.
 
 ## Features
 
-- **Proof-of-Work Security**: Both generation and recovery require expensive computation (~15 hours)
+- **Time-Lock Security**: Recovery requires a long inherently sequential computation (repeated squaring modulo a large number), about 12 hours
+- **Instant Creation**: Generating a password and its recovery keys takes only a short speed calibration (a few seconds)
+- **Honest Timing**: Recovery takes about 12 hours on the machine that calibrated it, and at least 8 hours even with optimized native code, because the work already runs in GMP
 - **Hexadecimal Passwords**: Generate 15-character hexadecimal passwords (0-9, a-f)
-- **Progress Tracking**: Real-time percentage display during computation
-- **Deterministic**: Same seed and iterations always produce the same password
-- **Hardware Calibration**: Automatically calibrates to your machine's performance
+- **Progress Tracking**: Real-time percentage display during recovery
+- **Deterministic**: The same recovery keys always produce the same password
+- **Legacy Keys Still Work**: Keys from the older SHA-256 iteration scheme (`seed` + `iterations`) can still be recovered
 
 ## Installation
 
-1. Create a virtual environment and install the dependency (Textual):
+1. Create a virtual environment and install the dependencies (Textual and gmpy2):
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
@@ -39,10 +41,9 @@ Run the tests:
 
 1. Select option `1` from the menu
 2. The system will:
-   - Generate a random seed
-   - Calibrate computation parameters for your hardware
-   - Perform proof-of-work computation (~15 hours) to generate the password
-   - Output the password and recovery keys
+   - Calibrate the squaring speed of your hardware (a few seconds)
+   - Build a time-lock puzzle sized for about 12 hours of recovery
+   - Output the password and recovery keys immediately
 3. **Save the recovery keys securely** - you'll need them to recover the password
 
 ### Mode 2: Recover Password
@@ -50,46 +51,47 @@ Run the tests:
 1. Select option `2` from the menu
 2. Paste your recovery keys (JSON format)
 3. The system will:
-   - Start the proof-of-work computation (~15 hours)
+   - Start the time-lock computation (about 12 hours)
    - Show real-time percentage progress
    - Output the recovered password when complete
 
 ## How It Works
 
 ### Security Model
-The system uses proof-of-work to ensure that passwords cannot be derived without performing the full computation. Both password generation and recovery require the same expensive computation, making it impossible to bypass the security mechanism.
+The password is derived from the result of a long chain of squarings modulo a large number. The person who creates the puzzle knows a shortcut and can lock the password instantly, but the recovery keys contain only what is needed to redo the chain step by step. Each squaring depends on the previous one, so the work cannot be parallelized.
 
-### Generation Process
-1. Generates a random 64-character hexadecimal seed (32 bytes)
-2. Calibrates iteration count to target ~15 hours on your hardware
-3. Performs iterative SHA-256 hashing (millions/billions of iterations)
-4. Derives password from the final iterated hash (first 15 hex characters)
-5. Outputs password + recovery keys (seed + iterations)
-
-### Recovery Process
-1. Takes recovery keys (seed + iterations) as input
-2. Performs the same iterative SHA-256 hashing (proof-of-work)
-3. Derives password from the final iterated hash
-4. Shows real-time percentage progress during computation
+### Recovery Time
+Recovery is calibrated to take about 12 hours on the machine that generated the keys. Because the squarings already run in GMP, even heavily optimized native code should not get below about 8 hours. A faster or slower machine shifts these numbers accordingly.
 
 ### Password Format
-Passwords are 15-character hexadecimal strings (0-9, a-f), derived directly from the hash output.
+Passwords are 15-character hexadecimal strings (0-9, a-f).
 
 ## Recovery Keys Format
 
-The recovery keys are stored as JSON:
+Current (v2) keys are stored as JSON:
+```json
+{
+  "version": 2,
+  "algorithm": "rsw-sqmod-2048",
+  "modulus": "hexadecimal_modulus",
+  "base": "5",
+  "squarings": 1234567890
+}
+```
+The keys never contain the secret factors of the modulus. Paste the whole block when recovering.
+
+Legacy (v1) keys still work:
 ```json
 {
   "seed": "hexadecimal_seed_string",
   "iterations": 1234567890
 }
 ```
+They are recovered by iterated SHA-256 hashing, which takes as long as the iteration count implies.
 
 ## Notes
 
-- **Computation Time**: Both generation and recovery take approximately 15 hours (calibrated to your hardware)
-- **Deterministic**: Same seed + iterations = same password
-- **Security**: Password derivation requires the full proof-of-work computation - cannot be bypassed
-- **Memory Efficient**: Constant memory usage regardless of iteration count
-- **Progress Updates**: Progress percentage updates every 5 million iterations to minimize overhead
+- **Computation Time**: Creation is instant, recovery takes about 12 hours (at least 8 even with optimized code)
+- **Deterministic**: The same keys always give the same password
+- **Memory Efficient**: Constant memory usage regardless of the number of squarings
 - **Keep Keys Secure**: Recovery keys can regenerate your password - store them securely
