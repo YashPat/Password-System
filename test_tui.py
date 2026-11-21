@@ -16,6 +16,7 @@ from tui import (
     RecoverInputScreen,
     ResultScreen,
 )
+import timelock
 from test_timelock import VECTOR
 from utils import format_keys, format_v2_keys
 
@@ -213,6 +214,9 @@ class LayoutTest(unittest.IsolatedAsyncioTestCase):
             RecoverInputScreen(),
             ComputingScreen("recover", keys={"seed": "ab" * 32, "iterations": 1000}),
             ResultScreen("f8442cf378e8c06", format_keys("ab" * 32, 123_456_789_012)),
+            ResultScreen(
+                "f8442cf378e8c06", format_v2_keys(timelock.create_puzzle(1000)[0])
+            ),
         ]
         with mock.patch.object(ComputingScreen, "compute"):
             async with PasswordApp().run_test(size=(80, 24)) as pilot:

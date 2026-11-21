@@ -207,6 +207,11 @@ Button.peach:focus {
 .secret.keys {
     color: #b39cf5;
     text-style: none;
+    height: 6;
+}
+
+#keys-json {
+    width: 100%;
 }
 
 .secret-row Button {

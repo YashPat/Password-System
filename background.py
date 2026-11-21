@@ -1,5 +1,5 @@
 """
-Run the hash computation in a separate process.
+Run the recovery computation in a separate process.
 
 The hash loop keeps Python busy, so running it in a thread of the UI's own
 process leaves the UI only brief turns and makes it lag by seconds. A child

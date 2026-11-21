@@ -10,7 +10,7 @@ from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.color import Gradient
-from textual.containers import Center, Horizontal, Vertical
+from textual.containers import Center, Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Label, ProgressBar, Static, TextArea
 from textual.worker import get_current_worker
@@ -50,7 +50,7 @@ class MenuScreen(Screen):
         with Center():
             with Vertical(id="menu", classes="panel"):
                 yield Static("password system", classes="title")
-                yield Static("proof-of-work passwords", classes="subtitle")
+                yield Static("time-locked passwords", classes="subtitle")
                 with Horizontal(classes="option"):
                     yield Button("Generate new password", id="generate", classes="mint")
                     yield Label("instant", classes="hint")
@@ -155,7 +155,7 @@ class ConfirmQuitScreen(ModalScreen[bool]):
 
 
 class ComputingScreen(Screen):
-    """Live progress while the proof-of-work hashing runs."""
+    """Live progress while the recovery computation runs."""
 
     BINDINGS = [Binding("q", "confirm_quit", "Quit")]
 
@@ -208,8 +208,8 @@ class ComputingScreen(Screen):
 
     @work(thread=True, exclusive=True)
     def compute(self) -> None:
-        # This thread only waits on the hashing process, so it barely
-        # competes with the UI; the hashing itself runs in another process.
+        # This thread only waits on the recovery process, so it barely
+        # competes with the UI; the computation itself runs in another process.
         worker = get_current_worker()
 
         def on_progress(done: int, total: int, elapsed: float) -> None:
@@ -278,7 +278,8 @@ class ResultScreen(Screen):
                 if self.keys_json is not None:
                     yield Static("recovery keys", classes="label")
                     with Horizontal(classes="secret-row"):
-                        yield Static(self.keys_json, id="keys-json", classes="secret keys")
+                        with VerticalScroll(id="keys-scroll", classes="secret keys", can_focus=False):
+                            yield Static(self.keys_json, id="keys-json")
                         yield Button("Copy", id="copy-keys", classes="violet")
                     yield Static(
                         "Save these keys somewhere safe. Without them this "

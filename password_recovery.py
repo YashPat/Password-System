@@ -1,6 +1,6 @@
 """
 Password recovery module for expensive password computation.
-Uses iterative hashing to regenerate password from recovery keys.
+Regenerates a password from recovery keys (v1 iterated hashing, v2 time-lock).
 """
 import hashlib
 import time

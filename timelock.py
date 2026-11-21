@@ -37,7 +37,7 @@ def square_chain(value, count: int, modulus):
         modulus: The modulus
 
     Returns:
-        value^(2^count) mod modulus as a gmpy2.mpz (value itself if count is 0)
+        value^(2^count) mod modulus (a gmpy2.mpz when count > 0; `value` unchanged if count is 0)
     """
     if count == 0:
         return value
@@ -76,6 +76,8 @@ def create_puzzle(squarings: int, modulus_bits: int = MODULUS_BITS) -> tuple[Puz
     Returns:
         (puzzle, password); the factors are discarded and never returned
     """
+    if modulus_bits % 2 or modulus_bits < 16 or squarings < 0:
+        raise ValueError("modulus_bits must be even and >= 16; squarings must be >= 0")
     half = modulus_bits // 2
     while True:
         p = _random_prime(half)

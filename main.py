@@ -37,7 +37,7 @@ def generation_mode():
     print_separator()
     print("IMPORTANT: Save the recovery keys above. You will need them")
     print("to recover your password later.")
-    print("Recovering it later takes about 12 hours (at least 8 even with optimized code).")
+    print("Recovering it later takes about 12 hours (at least 8 even with optimized code, on this machine).")
     print_separator()
 
 

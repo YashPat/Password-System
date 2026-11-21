@@ -67,6 +67,12 @@ class TimelockTests(unittest.TestCase):
 
 
 class GenerationTests(unittest.TestCase):
+    def test_create_puzzle_rejects_bad_parameters(self):
+        for bits, squarings in [(33, 10), (8, 10), (0, 10), (-2, 10), (64, -1)]:
+            with self.subTest(bits=bits, squarings=squarings):
+                with self.assertRaises(ValueError):
+                    create_puzzle(squarings, modulus_bits=bits)
+
     def test_generate_instant_v2(self):
         from password_generator import create_password_with_keys
         from password_recovery import compute_from_keys

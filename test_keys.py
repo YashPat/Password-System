@@ -49,6 +49,8 @@ class KeysTest(unittest.TestCase):
 
     def test_v1_rejects_non_hex_seed(self):
         self.assertFalse(validate_keys({"seed": "xyz", "iterations": 5}))
+        self.assertFalse(validate_keys({"seed": SEED[:-1], "iterations": 5}))
+        self.assertFalse(validate_keys({"seed": SEED, "iterations": 0}))
         self.assertFalse(validate_keys({"seed": SEED, "iterations": True}))
 
     def test_non_keys(self):
