@@ -238,7 +238,9 @@ class ComputingScreen(Screen):
             else:
                 seed, iterations, keys_json = self.seed, self.iterations, None
             password: Optional[str] = compute_password(
-                seed, iterations, on_progress, lambda: worker.is_cancelled
+                {"seed": seed, "iterations": iterations},
+                on_progress,
+                lambda: worker.is_cancelled
             )
         except ComputationCancelled:
             return

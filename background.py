@@ -7,21 +7,21 @@ process has its own interpreter, so the UI stays responsive and stopping is
 instant (the process is terminated).
 
 This uses subprocess rather than multiprocessing: multiprocessing needs a
-real sys.stderr, which Textual replaces while the app runs. The seed goes to
-the child over stdin, never on its command line, so it can't be seen in `ps`.
+real sys.stderr, which Textual replaces while the app runs. The recovery keys go
+to the child over stdin, never on its command line, so they can't be seen in
+`ps`.
 """
 import json
 import os
 import selectors
 import subprocess
 import sys
-from typing import Callable
+from typing import Callable, Dict
 
 from password_recovery import (
     ComputationCancelled,
     ProgressCallback,
-    _perform_iterative_hashing,
-    hash_to_password,
+    compute_from_keys,
 )
 
 # How often the parent checks for output and for a stop request
@@ -29,22 +29,20 @@ _POLL_SECONDS = 0.1
 
 
 def compute_password(
-    seed: str,
-    iterations: int,
+    keys: Dict,
     on_progress: ProgressCallback,
     should_stop: Callable[[], bool],
 ) -> str:
     """
-    Compute the password for (seed, iterations) in a child process. Blocks.
+    Compute the password for the recovery keys in a child process. Blocks.
 
     Args:
-        seed: Hex seed from the recovery keys
-        iterations: Number of hash iterations
+        keys: Parsed recovery keys (any supported version)
         on_progress: Called with (done, total, elapsed_seconds) in this process
         should_stop: Polled regularly; returning True stops the computation
 
     Returns:
-        The password, identical to recover_password(seed, iterations)
+        The password, identical to compute_from_keys(keys)
 
     Raises:
         ComputationCancelled: If should_stop returned True
@@ -59,7 +57,7 @@ def compute_password(
         cwd=os.path.dirname(os.path.abspath(__file__)),
     )
     try:
-        process.stdin.write(json.dumps({"seed": seed, "iterations": iterations}))
+        process.stdin.write(json.dumps(keys))
         process.stdin.close()
 
         selector = selectors.DefaultSelector()
@@ -95,10 +93,7 @@ def _child_main() -> None:
     def report(done: int, total: int, elapsed: float) -> None:
         send({"type": "progress", "done": done, "total": total, "elapsed": elapsed})
 
-    final_hash = _perform_iterative_hashing(
-        bytes.fromhex(keys["seed"]), keys["iterations"], on_progress=report
-    )
-    send({"type": "done", "password": hash_to_password(final_hash)})
+    send({"type": "done", "password": compute_from_keys(keys, on_progress=report)})
 
 
 if __name__ == "__main__":

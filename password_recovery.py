@@ -4,9 +4,11 @@ Uses iterative hashing to regenerate password from recovery keys.
 """
 import hashlib
 import time
-from typing import Callable, Optional
+from typing import Callable, Dict, Optional
 import config
 from hashing import hash_chain
+from timelock import solve_puzzle
+from utils import key_version, keys_to_puzzle, validate_keys
 
 # Password length constant (local to this module)
 _PASSWORD_LENGTH = 15
@@ -151,3 +153,31 @@ def recover_password(
     except Exception as e:
         print(f"Error during password recovery: {e}")
         return None
+
+
+def compute_from_keys(keys: Dict, on_progress: Optional[ProgressCallback] = None) -> str:
+    """
+    Compute the password from parsed recovery keys of any supported version.
+
+    With on_progress, nothing is printed; without it, a progress line is
+    printed to the terminal.
+
+    Raises:
+        ValueError: If the keys are invalid or of an unsupported version
+        ComputationCancelled: If on_progress cancels the computation
+    """
+    if not validate_keys(keys):
+        raise ValueError("invalid recovery keys")
+    if key_version(keys) == 1:
+        final_hash = _perform_iterative_hashing(
+            bytes.fromhex(keys["seed"]), keys["iterations"], on_progress=on_progress
+        )
+        return hash_to_password(final_hash)
+
+    puzzle = keys_to_puzzle(keys)
+    if on_progress is not None:
+        return solve_puzzle(puzzle, on_progress)
+    print(f"{_PROGRESS_LABEL} 0.000%", end="", flush=True)
+    password = solve_puzzle(puzzle, _print_progress)
+    print()  # New line after completion
+    return password
