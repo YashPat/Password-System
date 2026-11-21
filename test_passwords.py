@@ -10,8 +10,10 @@ import contextlib
 import io
 import json
 import unittest
+from unittest import mock
 
 import config
+import timelock
 import background
 from password_recovery import (
     compute_from_keys,
@@ -85,14 +87,15 @@ class ProgressCallbackTest(unittest.TestCase):
     def test_quiet_calibration(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            iterations = config.calibrate_iterations(1.0, verbose=False)
+            squarings = config.calibrate_squarings(1.0, verbose=False)
         self.assertEqual(out.getvalue(), "")
-        self.assertIsInstance(iterations, int)
-        self.assertGreater(iterations, 0)
+        self.assertIs(type(squarings), int)
+        self.assertGreater(squarings, 0)
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_calibration_uses_square_chain(self):
+        with mock.patch("timelock.square_chain", wraps=timelock.square_chain) as chain:
+            config.measure_squaring_speed(0.1)
+        self.assertTrue(chain.called)
 
 
 _LEGACY_JSON = json.dumps({"seed": "00112233445566778899aabbccddeeff" * 2, "iterations": 2_000_000})
@@ -134,3 +137,7 @@ class KeysDispatchTest(unittest.TestCase):
     def test_background_v1_and_v2(self):
         self.assertEqual(background.compute_password(self._v1(), lambda *a: None, lambda: False), _LEGACY_PASSWORD)
         self.assertEqual(background.compute_password(self._v2(), lambda *a: None, lambda: False), VECTOR[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

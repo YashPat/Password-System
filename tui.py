@@ -15,12 +15,11 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Label, ProgressBar, Static, TextArea
 from textual.worker import get_current_worker
 
-import config
 from background import compute_password
-from password_generator import generate_random_seed
+from password_generator import create_password_with_keys
 from password_recovery import ComputationCancelled
 from progress import progress_stats
-from utils import format_keys, parse_keys, validate_keys
+from utils import parse_keys, validate_keys
 
 MINT = "#7ee8b5"
 VIOLET = "#b39cf5"
@@ -231,12 +230,12 @@ class ComputingScreen(Screen):
 
         try:
             if self.mode == "generate":
-                # Same steps as password_generator.create_password_with_keys
-                seed = generate_random_seed()
-                iterations = config.calibrate_iterations(verbose=False)
-                keys_json: Optional[str] = format_keys(seed, iterations)
-            else:
-                seed, iterations, keys_json = self.seed, self.iterations, None
+                # Instant after calibration, so no hashing process is needed
+                password, keys_json = create_password_with_keys(verbose=False)
+                if not worker.is_cancelled:
+                    self.app.call_from_thread(self.finish, password, keys_json)
+                return
+            seed, iterations, keys_json = self.seed, self.iterations, None
             password: Optional[str] = compute_password(
                 {"seed": seed, "iterations": iterations},
                 on_progress,

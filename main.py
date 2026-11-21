@@ -5,7 +5,7 @@ Provides interactive CLI for generating passwords and recovering them.
 import sys
 from password_generator import create_password_with_keys
 from password_recovery import recover_password
-from utils import format_keys, parse_keys, validate_keys
+from utils import parse_keys, validate_keys
 import config
 
 
@@ -24,10 +24,7 @@ def generation_mode():
     print()
     
     # Create password and keys
-    password, seed, iterations = create_password_with_keys()
-    
-    # Format keys
-    keys_string = format_keys(seed, iterations)
+    password, keys_string = create_password_with_keys()
     
     print_separator()
     print("✓ Password generated successfully!")

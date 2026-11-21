@@ -92,12 +92,14 @@ class RecoverFlowTest(unittest.IsolatedAsyncioTestCase):
 
 class GenerateFlowTest(unittest.IsolatedAsyncioTestCase):
     async def test_generate_flow(self):
-        with mock.patch("config.calibrate_iterations", return_value=1000):
+        with mock.patch("config.calibrate_squarings", return_value=1000):
             async with PasswordApp().run_test(size=SIZE) as pilot:
                 await pilot.click("#generate")
                 result = await wait_for_screen(pilot, ResultScreen)
                 self.assertRegex(text_of(result, "#password"), r"\b[0-9a-f]{15}\b")
-                self.assertIn('"iterations": 1000', text_of(result, "#keys-json"))
+                keys = text_of(result, "#keys-json")
+                self.assertIn('"version": 2', keys)
+                self.assertIn('"squarings": 1000', keys)
 
 
 class CopyTest(unittest.IsolatedAsyncioTestCase):

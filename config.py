@@ -4,10 +4,14 @@ Handles computation parameters, calibration, and time estimation.
 """
 import time
 
+import timelock
 from hashing import hash_chain
 
-# Target computation time in seconds (15 hours)
-TARGET_COMPUTATION_TIME = 15 * 60 * 60  # 54000 seconds
+# Target computation time in seconds (12 hours)
+TARGET_COMPUTATION_TIME = 12 * 60 * 60
+
+# Even an optimized native implementation needs at least this long
+FLOOR_HOURS = 8
 
 # How long to measure hashing speed for. A very short measurement catches the
 # CPU before it has ramped up and makes the computation look slower than it is.
@@ -18,6 +22,10 @@ WARMUP_ITERATIONS = 2_000_000
 
 # Hashes per timed chunk while measuring
 _MEASURE_CHUNK = 1_000_000
+
+# Untimed squarings before measuring, and squarings per timed chunk
+_SQUARING_WARMUP = 200_000
+_SQUARING_CHUNK = 200_000
 
 
 def measure_speed(min_seconds: float = CALIBRATION_SECONDS) -> float:
@@ -42,33 +50,61 @@ def measure_speed(min_seconds: float = CALIBRATION_SECONDS) -> float:
             return done / elapsed_time
 
 
-def calibrate_iterations(
+def measure_squaring_speed(min_seconds: float = CALIBRATION_SECONDS) -> float:
+    """
+    Measure modular squarings per second with the function recovery runs.
+
+    Args:
+        min_seconds: Minimum time to spend measuring
+
+    Returns:
+        Squarings per second
+    """
+    modulus = timelock.create_puzzle(1)[0].modulus
+    # Untimed warm-up so the CPU has ramped up before measuring
+    value = timelock.square_chain(3, _SQUARING_WARMUP, modulus)
+
+    done = 0
+    start_time = time.perf_counter()
+    while True:
+        value = timelock.square_chain(value, _SQUARING_CHUNK, modulus)
+        done += _SQUARING_CHUNK
+        elapsed_time = time.perf_counter() - start_time
+        if elapsed_time >= min_seconds:
+            return done / elapsed_time
+
+
+def calibrate_squarings(
     target_time: float = TARGET_COMPUTATION_TIME, verbose: bool = True
 ) -> int:
     """
-    Calibrate the number of iterations needed to achieve target computation time.
+    Calibrate the number of squarings that takes about target_time here.
 
     Args:
-        target_time: Target time in seconds (default: 15 hours)
+        target_time: Target time in seconds (default: 12 hours)
         verbose: Whether to print progress and results (default: True)
 
     Returns:
-        Estimated number of iterations needed for target time
+        Number of squarings, as a plain int
     """
     if verbose:
         print(f"Calibrating computation speed (about {CALIBRATION_SECONDS:.0f} seconds)...")
 
-    iterations_per_second = measure_speed()
-
-    # Calculate total iterations needed
-    total_iterations = int(iterations_per_second * target_time)
+    speed = measure_squaring_speed()
+    squarings = int(speed * target_time)
 
     if verbose:
-        print(f"Calibration complete:")
-        print(f"  Speed: {iterations_per_second:,.0f} iterations/second")
-        print(f"  Estimated iterations for {target_time/3600:.1f} hours: {total_iterations:,}")
+        print("Calibration complete:")
+        print(f"  Speed: {speed:,.0f} squarings/second")
+        print(f"  Squarings: {squarings:,}")
+        print(f"  ~{target_time/3600:.0f} h (\u2265 {FLOOR_HOURS} h even with optimized native code)")
 
-    return total_iterations
+    return squarings
+
+
+def estimate_v2_time(squarings: int) -> float:
+    """Estimate the time in seconds to compute the given number of squarings."""
+    return squarings / measure_squaring_speed()
 
 
 def estimate_time(iterations: int) -> float:

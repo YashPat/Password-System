@@ -66,5 +66,21 @@ class TimelockTests(unittest.TestCase):
         self.assertNotEqual(a.base, b.base)
 
 
+class GenerationTests(unittest.TestCase):
+    def test_generate_instant_v2(self):
+        from password_generator import create_password_with_keys
+        from password_recovery import compute_from_keys
+        from utils import parse_keys
+
+        with mock.patch("config.calibrate_squarings", return_value=1000):
+            pw, keys_json = create_password_with_keys(verbose=False)
+        keys = parse_keys(keys_json)
+        self.assertEqual(keys["version"], 2)
+        self.assertEqual(keys["squarings"], 1000)
+        for secret in ("p", "q", "phi"):
+            self.assertNotIn(secret, keys)
+        self.assertEqual(compute_from_keys(keys), pw)
+
+
 if __name__ == "__main__":
     unittest.main()
