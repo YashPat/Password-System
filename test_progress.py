@@ -21,6 +21,12 @@ class ProgressStatsTest(unittest.TestCase):
         stats = progress_stats(6_400_000, 100_000_000, 1.0, NOW)
         self.assertEqual(stats.speed, "6.4M hashes/s")
 
+    def test_speed_unit(self):
+        stats = progress_stats(6_400_000, 100_000_000, 1.0, NOW, unit="squarings")
+        self.assertEqual(stats.speed, "6.4M squarings/s")
+        stats = progress_stats(50, 100, 1.0, NOW, unit="squarings")
+        self.assertEqual(stats.speed, "50 squarings/s")
+
     def test_zero_elapsed(self):
         stats = progress_stats(0, 100, 0.0, NOW)
         self.assertEqual(stats.fraction, 0.0)

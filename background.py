@@ -1,7 +1,7 @@
 """
 Run the recovery computation in a separate process.
 
-The hash loop keeps Python busy, so running it in a thread of the UI's own
+The recovery loop keeps Python busy, so running it in a thread of the UI's own
 process leaves the UI only brief turns and makes it lag by seconds. A child
 process has its own interpreter, so the UI stays responsive and stopping is
 instant (the process is terminated).
@@ -69,7 +69,7 @@ def compute_password(
                 continue
             line = process.stdout.readline()
             if not line:
-                raise RuntimeError("hashing process ended without a result")
+                raise RuntimeError("recovery process ended without a result")
             message = json.loads(line)
             if message["type"] == "progress":
                 on_progress(message["done"], message["total"], message["elapsed"])
@@ -83,7 +83,7 @@ def compute_password(
 
 
 def _child_main() -> None:
-    """Child side: read keys from stdin, hash, report progress as JSON lines."""
+    """Child side: read keys from stdin, compute, report progress as JSON lines."""
     keys = json.loads(sys.stdin.read())
 
     def send(message: dict) -> None:

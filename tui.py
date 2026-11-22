@@ -19,7 +19,7 @@ from background import compute_password
 from password_generator import create_password_with_keys
 from password_recovery import ComputationCancelled
 from progress import progress_stats
-from utils import parse_keys, validate_keys
+from utils import key_version, parse_keys, validate_keys
 
 MINT = "#7ee8b5"
 VIOLET = "#b39cf5"
@@ -200,7 +200,7 @@ class ComputingScreen(Screen):
     def action_confirm_quit(self) -> None:
         def quit_if_confirmed(confirmed: Optional[bool]) -> None:
             if confirmed:
-                # The worker sees the cancellation within 0.1 s and stops the hashing process
+                # The worker sees the cancellation within 0.1 s and stops the recovery process
                 self.workers.cancel_all()
                 self.app.exit(return_code=0)
 
@@ -217,7 +217,7 @@ class ComputingScreen(Screen):
 
         try:
             if self.mode == "generate":
-                # Instant after calibration, so no hashing process is needed
+                # Instant after calibration, so no recovery process is needed
                 password, keys_json = create_password_with_keys(verbose=False)
                 if not worker.is_cancelled:
                     self.app.call_from_thread(self.finish, password, keys_json)
@@ -234,8 +234,12 @@ class ComputingScreen(Screen):
             self.app.call_from_thread(self.finish, password, keys_json)
 
     def show_progress(self, done: int, total: int, elapsed: float) -> None:
-        stats = progress_stats(done, total, elapsed, datetime.now())
-        self.query_one("#status", Static).update("hashing")
+        if key_version(self.keys) == 2:
+            status, unit = "squaring", "squarings"
+        else:
+            status, unit = "hashing", "hashes"
+        stats = progress_stats(done, total, elapsed, datetime.now(), unit)
+        self.query_one("#status", Static).update(status)
         self.query_one("#progress", ProgressBar).update(progress=stats.fraction * 100)
         self.query_one("#percent", Static).update(stats.percent)
         self.query_one("#speed", Static).update(stats.speed)
@@ -283,7 +287,8 @@ class ResultScreen(Screen):
                         yield Button("Copy", id="copy-keys", classes="violet")
                     yield Static(
                         "Save these keys somewhere safe. Without them this "
-                        "password can't be recovered.",
+                        "password can't be recovered. Recovering it takes "
+                        "about 12 hours (at least 8 even with optimized code).",
                         classes="warning",
                     )
                 with Horizontal(classes="actions"):

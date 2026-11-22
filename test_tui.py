@@ -231,6 +231,41 @@ class LayoutTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(pilot.app.screen.query_one(".panel").max_scroll_y, 0)
 
 
+class ComputingStatusTest(unittest.IsolatedAsyncioTestCase):
+    async def status_and_speed(self, keys):
+        with mock.patch.object(ComputingScreen, "compute"):
+            async with PasswordApp().run_test(size=SIZE) as pilot:
+                screen = ComputingScreen("recover", keys=keys)
+                await pilot.app.push_screen(screen)
+                await pilot.pause()
+                screen.show_progress(6_400_000, 100_000_000, 1.0)
+                return text_of(screen, "#status"), text_of(screen, "#speed")
+
+    async def test_v1_keys_show_hashing(self):
+        status, speed = await self.status_and_speed({"seed": "ab" * 32, "iterations": 1000})
+        self.assertEqual(status, "hashing")
+        self.assertEqual(speed, "6.4M hashes/s")
+
+    async def test_v2_keys_show_squaring(self):
+        keys = json.loads(format_v2_keys(VECTOR[0]))
+        status, speed = await self.status_and_speed(keys)
+        self.assertEqual(status, "squaring")
+        self.assertEqual(speed, "6.4M squarings/s")
+
+
+class GeneratedKeysNoticeTest(unittest.IsolatedAsyncioTestCase):
+    async def test_generated_result_mentions_recovery_time(self):
+        async with PasswordApp().run_test(size=SIZE) as pilot:
+            screen = ResultScreen(
+                "f8442cf378e8c06", format_v2_keys(timelock.create_puzzle(1000)[0])
+            )
+            await pilot.app.switch_screen(screen)
+            await pilot.pause()
+            warning = text_of(screen, ".warning")
+            self.assertIn("about 12 hours", warning)
+            self.assertIn("at least 8", warning)
+
+
 class UnsavedKeysTest(unittest.IsolatedAsyncioTestCase):
     async def show_generated_result(self, pilot):
         screen = ResultScreen("f8442cf378e8c06", format_keys("ab" * 32, 1000))

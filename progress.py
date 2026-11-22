@@ -20,7 +20,9 @@ class ProgressStats:
     finish: str
 
 
-def progress_stats(done: int, total: int, elapsed: float, now: datetime) -> ProgressStats:
+def progress_stats(
+    done: int, total: int, elapsed: float, now: datetime, unit: str = "hashes"
+) -> ProgressStats:
     """
     Turn raw progress numbers into display strings.
 
@@ -29,6 +31,7 @@ def progress_stats(done: int, total: int, elapsed: float, now: datetime) -> Prog
         total: Total iterations
         elapsed: Seconds spent so far
         now: Current local time, used for the finish time
+        unit: Plural name of one iteration, shown in the speed
 
     Returns:
         ProgressStats with display-ready strings
@@ -40,9 +43,9 @@ def progress_stats(done: int, total: int, elapsed: float, now: datetime) -> Prog
     else:
         per_second = done / elapsed
         if per_second >= 1_000_000:
-            speed = f"{per_second / 1_000_000:.1f}M hashes/s"
+            speed = f"{per_second / 1_000_000:.1f}M {unit}/s"
         else:
-            speed = f"{per_second:,.0f} hashes/s"
+            speed = f"{per_second:,.0f} {unit}/s"
 
     if done >= total:
         left, finish = "done", now.strftime("%H:%M")
