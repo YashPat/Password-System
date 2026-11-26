@@ -14,6 +14,16 @@ A Python system that generates passwords locked behind a time-lock. Creating a p
 
 ## Installation
 
+Install it as a command on your computer (needs [uv](https://docs.astral.sh/uv/)):
+```bash
+uv tool install .
+```
+Then run `password-system` from any folder (`password-system --plain` for the prompt-based menu).
+After changing the code, run `uv tool install --reinstall .` to update the installed copy.
+Remove it with `uv tool uninstall password-system`.
+
+### For development
+
 1. Create a virtual environment and install the dependencies (Textual and gmpy2):
 ```bash
 python3 -m venv .venv
